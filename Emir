@@ -1,0 +1,138 @@
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #f9f8f4;
+    color: #3d3d3a;
+    padding: 32px 24px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 8px; }
+  .subtitle { font-size: 13px; color: #888780; margin-bottom: 24px; }
+  .card {
+    background: #fff;
+    border: 1px solid #e0ded6;
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: #888780;
+  }
+  input[type=range] { flex: 1; accent-color: #534ab7; }
+  canvas { width: 100%; display: block; }
+</style>
+
+<h1>Riemann Sum</h1>
+<p class="subtitle">Drag the slider to see how more rectangles give a better approximation of the area under the curve.</p>
+
+<div class="card">
+  <canvas id="c" height="260"></canvas>
+  <div class="controls">
+    <span>Rectangles:</span>
+    <input type="range" id="n" min="2" max="60" value="6" oninput="draw()">
+    <span id="nlabel" style="min-width:50px">n = 6</span>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const H = 260;
+  const pad = { l: 50, r: 20, t: 20, b: 40 };
+  const xa = 0.5, xb = 4.5;
+
+  function f(x) { return 0.4 * x * x - 1.2 * x + 3.2; }
+
+  function W() { return canvas.offsetWidth; }
+
+  function toScreen(x, y) {
+    return [
+      pad.l + (x - xa) / (xb - xa) * (W() - pad.l - pad.r),
+      H - pad.b - (y / 5) * (H - pad.t - pad.b)
+    ];
+  }
+
+  function draw() {
+    const n = +document.getElementById('n').value;
+    document.getElementById('nlabel').textContent = 'n = ' + n;
+
+    canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+    canvas.height = H * window.devicePixelRatio;
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    ctx.clearRect(0, 0, W(), H);
+
+    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const textColor  = isDark ? '#c2c0b6' : '#3d3d3a';
+    const axisColor  = isDark ? '#5f5e5a' : '#b4b2a9';
+    const rectFill   = isDark ? 'rgba(127,119,221,0.35)' : 'rgba(127,119,221,0.25)';
+    const rectStroke = isDark ? '#7f77dd' : '#534ab7';
+    const curveColor = isDark ? '#5dcaa5' : '#0f6e56';
+
+    const dx = (xb - xa) / n;
+    let area = 0;
+
+    // Rectangles
+    for (let i = 0; i < n; i++) {
+      const x0 = xa + i * dx;
+      const ymid = f(x0 + dx / 2);
+      area += ymid * dx;
+      const [sx0] = toScreen(x0, 0);
+      const [sx1] = toScreen(x0 + dx, 0);
+      const [, sy0] = toScreen(x0, 0);
+      const [, sy1] = toScreen(x0, ymid);
+      ctx.fillStyle = rectFill;
+      ctx.strokeStyle = rectStroke;
+      ctx.lineWidth = 0.8;
+      ctx.fillRect(sx0, sy1, sx1 - sx0, sy0 - sy1);
+      ctx.strokeRect(sx0, sy1, sx1 - sx0, sy0 - sy1);
+    }
+
+    // Axes
+    ctx.strokeStyle = axisColor;
+    ctx.lineWidth = 1;
+    const [ax0, ay0] = toScreen(xa, 0);
+    const [ax1]      = toScreen(xb, 0);
+    const [, ayTop]  = toScreen(xa, 5);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1 + 10, ay0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax0, ayTop - 10); ctx.stroke();
+
+    // Axis labels
+    ctx.fillStyle = textColor;
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('a', ax0, ay0 + 18);
+    ctx.fillText('b', ax1 + 8, ay0 + 18);
+    ctx.fillText('x', ax1 + 18, ay0 + 4);
+    ctx.textAlign = 'left';
+    ctx.fillText('f(x)', ax0 + 4, ayTop - 4);
+
+    // Curve
+    ctx.beginPath();
+    ctx.strokeStyle = curveColor;
+    ctx.lineWidth = 2.5;
+    for (let xi = xa; xi <= xb + 0.01; xi += 0.02) {
+      const [sx, sy] = toScreen(xi, f(xi));
+      xi === xa ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+
+    // Area readout
+    ctx.fillStyle = textColor;
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('≈ ' + area.toFixed(4), W() - pad.r, H - pad.b + 28);
+    ctx.fillStyle = curveColor;
+    ctx.textAlign = 'left';
+    ctx.fillText('Area under curve', pad.l, H - pad.b + 28);
+  }
+
+  window.addEventListener('resize', draw);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  draw();
+</script>
